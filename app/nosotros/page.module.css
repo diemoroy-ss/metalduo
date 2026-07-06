@@ -1,0 +1,235 @@
+/* ════════════════════════════════════════════
+   NOSOTROS PAGE — CSS
+   ════════════════════════════════════════════ */
+
+.main {
+  min-height: 100svh;
+  background: var(--carbon);
+}
+
+/* ── Header ── */
+.header {
+  position: relative;
+  padding: 200px 0 100px;
+  background: var(--carbon);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.headerInner {
+  position: relative;
+  z-index: 2;
+}
+
+.quoteWrap {
+  margin: 40px 0 64px;
+  max-width: 1000px;
+}
+
+.quoteTitle {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+.headerLayout {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 60px;
+  align-items: end;
+}
+
+.headerDesc {
+  font-size: 1.1rem;
+  line-height: 1.7;
+  color: var(--fog-light);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.headerStats {
+  display: flex;
+  gap: 40px;
+  border-left: 1px solid var(--border);
+  padding-left: 40px;
+}
+
+.statLine {
+  display: flex;
+  flex-direction: column;
+}
+
+.statNum {
+  font-family: var(--font-display);
+  font-size: 4rem;
+  line-height: 1;
+  color: var(--copper);
+}
+
+.statLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fog);
+  margin-top: 8px;
+}
+
+/* ── Timeline ── */
+.timelineSection {
+  padding: 120px 0;
+  background: var(--graphite);
+  overflow: hidden;
+}
+
+.timelineTrack {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 40px;
+}
+
+.timelineLine {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+  z-index: 1;
+}
+
+.timeNode {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.timeYear {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  color: var(--wire);
+  line-height: 1;
+  margin-bottom: 16px;
+}
+
+.timeDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--carbon);
+  border: 2px solid var(--copper);
+  margin-bottom: 32px;
+  transition: background 0.3s;
+}
+
+.timeNode:hover .timeDot {
+  background: var(--copper);
+}
+
+.timeTitle {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  color: var(--cream);
+  margin-bottom: 12px;
+}
+
+.timeDesc {
+  font-size: 0.85rem;
+  color: var(--fog);
+  line-height: 1.6;
+}
+
+/* ── Imagen Full ── */
+.imageSection {
+  width: 100%;
+  height: 60vh;
+  min-height: 400px;
+}
+
+.fullImage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Valores ── */
+.valuesSection {
+  padding: 120px 0;
+  background: var(--carbon);
+}
+
+.valuesLayout {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 80px;
+}
+
+.valuesHead {
+  position: sticky;
+  top: 120px;
+}
+
+.valuesTitle {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  margin-top: 16px;
+}
+
+.valuesList {
+  display: flex;
+  flex-direction: column;
+}
+
+.valueItem {
+  padding: 40px 0;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 24px;
+}
+
+.valueItem:first-child {
+  padding-top: 0;
+}
+
+.valueNum {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  color: var(--wire);
+  line-height: 1;
+}
+
+.valueItem h3 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  color: var(--cream);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 12px;
+}
+
+.valueItem p {
+  font-size: 1rem;
+  color: var(--fog-light);
+  line-height: 1.6;
+}
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .headerLayout { grid-template-columns: 1fr; gap: 40px; }
+  .headerStats { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 40px; }
+  .timelineTrack { grid-template-columns: 1fr 1fr; row-gap: 60px; }
+  .valuesLayout { grid-template-columns: 1fr; gap: 40px; }
+  .valuesHead { position: static; }
+}
+
+@media (max-width: 600px) {
+  .timelineTrack { grid-template-columns: 1fr; }
+  .timelineLine { display: none; }
+  .timeDot { display: none; }
+  .valueItem { grid-template-columns: 1fr; gap: 16px; }
+}

@@ -1,0 +1,252 @@
+/* ════════════════════════════════════════════
+   SERVICIOS PAGE — CSS
+   ════════════════════════════════════════════ */
+
+.main {
+  min-height: 100svh;
+}
+
+/* ── Header ── */
+.header {
+  position: relative;
+  padding: 200px 0 100px;
+  background: var(--carbon);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.headerInner {
+  position: relative;
+  z-index: 2;
+  max-width: 900px;
+}
+
+.title {
+  margin-top: 24px;
+  margin-bottom: 32px;
+  display: flex;
+  flex-direction: column;
+}
+
+.titleLine {
+  font-size: clamp(3.5rem, 8vw, 7.5rem);
+  line-height: 0.9;
+}
+
+.headerDesc {
+  font-family: var(--font-body);
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  color: var(--fog-light);
+  line-height: 1.6;
+  max-width: 600px;
+}
+
+/* ── Accordion List ── */
+.servicesList {
+  padding: 80px 0 120px;
+  background: var(--graphite);
+}
+
+.accordionContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+
+.accordionItem {
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  transition: background 0.4s var(--ease-out);
+}
+
+.accordionItem.active {
+  background: var(--carbon);
+}
+
+.accordionHeader {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 48px 0;
+  text-align: left;
+  transition: opacity 0.3s;
+}
+
+.accordionHeader:hover {
+  opacity: 0.7;
+}
+
+.accNum {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  color: var(--wire);
+  width: clamp(60px, 10vw, 120px);
+  line-height: 1;
+  transition: color 0.4s;
+}
+
+.active .accNum {
+  color: var(--copper);
+}
+
+.accTitle {
+  font-size: clamp(2rem, 5vw, 4rem);
+  color: var(--cream);
+  text-transform: uppercase;
+  flex: 1;
+  line-height: 1;
+}
+
+.accIcon {
+  font-family: var(--font-body);
+  font-size: 2rem;
+  font-weight: 300;
+  color: var(--wire-light);
+  width: 48px;
+  text-align: right;
+  transition: transform 0.4s, color 0.4s;
+}
+
+.active .accIcon {
+  color: var(--copper-light);
+  transform: rotate(180deg);
+}
+
+/* ── Accordion Content ── */
+.accordionContent {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.5s var(--ease-out);
+}
+
+.active .accordionContent {
+  grid-template-rows: 1fr;
+}
+
+.accInner {
+  overflow: hidden;
+}
+
+.accGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(40px, 8vw, 80px);
+  padding: 0 0 64px clamp(60px, 10vw, 120px);
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.4s 0.2s, transform 0.4s 0.2s;
+}
+
+.active .accGrid {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.accDescCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.accDesc {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--cream-dim);
+}
+
+/* ── Specifications ── */
+.accSpecsCol {
+  background: var(--steel);
+  padding: 32px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+}
+
+.specsTitle {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  color: var(--copper-light);
+  margin-bottom: 24px;
+}
+
+.specsList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.specItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--wire);
+}
+
+.specItem:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.specLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fog);
+}
+
+.specValue {
+  font-size: 0.95rem;
+  color: var(--cream);
+}
+
+/* ── CTA Module ── */
+.ctaModule {
+  padding: 0 0 120px;
+  background: var(--graphite);
+}
+
+.ctaCard {
+  background: var(--copper);
+  padding: clamp(60px, 8vw, 100px) clamp(32px, 5vw, 80px);
+  border-radius: var(--r-md);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.ctaTitle {
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  color: var(--cream);
+}
+
+.ctaDesc {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: var(--cream);
+  opacity: 0.9;
+  max-width: 600px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .accGrid {
+    grid-template-columns: 1fr;
+    padding: 0 0 48px 0;
+    gap: 48px;
+  }
+}
+
+@media (max-width: 600px) {
+  .accordionHeader {
+    padding: 32px 0;
+  }
+  .accNum {
+    width: 50px;
+  }
+}

@@ -1,0 +1,157 @@
+/* ════════════════════════════════════════════
+   CONTACTO PAGE — CSS
+   ════════════════════════════════════════════ */
+
+.main {
+  min-height: 100svh;
+  background: var(--carbon);
+  position: relative;
+}
+
+.contactSection {
+  padding: 180px 0 120px;
+  position: relative;
+  z-index: 2;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  gap: clamp(40px, 8vw, 100px);
+  align-items: start;
+}
+
+/* ── Info Column ── */
+.infoCol {
+  position: sticky;
+  top: 140px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 7vw, 6rem);
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: var(--cream);
+  margin-top: 24px;
+  margin-bottom: 64px;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.detailGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detailLabel {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--fog);
+}
+
+.detailText {
+  font-size: 1rem;
+  color: var(--cream-dim);
+  line-height: 1.6;
+}
+
+.detailLink {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: var(--cream);
+  text-decoration: none;
+  letter-spacing: 0.05em;
+  transition: color 0.2s;
+}
+
+.detailLink:hover {
+  color: var(--copper);
+}
+
+/* ── Form Column ── */
+.formCol {
+  width: 100%;
+}
+
+.formCard {
+  background: var(--graphite);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: clamp(32px, 5vw, 64px);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.successState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 20px;
+  min-height: 400px;
+}
+
+.successIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(196, 98, 45, 0.15);
+  border: 1px solid var(--border-copper);
+  color: var(--copper-light);
+  font-size: 2rem;
+  margin-bottom: 24px;
+}
+
+.successState h3 {
+  font-size: 1.8rem;
+  margin-bottom: 12px;
+}
+
+.successState p {
+  color: var(--fog-light);
+  line-height: 1.6;
+  max-width: 400px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 60px;
+  }
+  .infoCol {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .formRow {
+    grid-template-columns: 1fr;
+  }
+  .formCard {
+    padding: 32px 24px;
+  }
+}

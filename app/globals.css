@@ -1,0 +1,696 @@
+/* =============================================
+   METALDUO SPA — DESIGN SYSTEM EDITORIAL
+   Paleta Industrial: Carbon + Copper + Cream
+   Tipografía: Bebas Neue + DM Serif + Inter
+   ============================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap');
+
+/* =============================================
+   DESIGN TOKENS
+   ============================================= */
+:root {
+  /* ── Paleta Industrial ── */
+  --carbon:       #0e0d0b;
+  --graphite:     #1a1917;
+  --steel:        #252421;
+  --wire:         #3d3b37;
+  --wire-light:   #54524d;
+
+  /* Acentos */
+  --copper:       #c4622d;
+  --copper-light: #d4753f;
+  --copper-dark:  #8b3a1e;
+  --brass:        #c49a3c;
+  --oxide:        #4a6741;
+
+  /* Texto */
+  --cream:        #f0ebe0;
+  --cream-dim:    #c4bfb4;
+  --fog:          #7a7771;
+  --fog-light:    #9a9590;
+
+  /* Backgrounds */
+  --bg-primary:   var(--carbon);
+  --bg-secondary: var(--graphite);
+  --bg-surface:   var(--steel);
+
+  /* ── Tipografía ── */
+  --font-display: 'Bebas Neue', 'Impact', sans-serif;
+  --font-serif:   'DM Serif Display', Georgia, serif;
+  --font-body:    'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* ── Espaciado ── */
+  --container-max: 1400px;
+  --gutter:        clamp(20px, 4vw, 48px);
+
+  /* ── Bordes ── */
+  --border:        rgba(240, 235, 224, 0.08);
+  --border-copper: rgba(196, 98, 45, 0.3);
+  --border-hover:  rgba(196, 98, 45, 0.6);
+
+  /* ── Radios (mínimos — diseño más industrial) ── */
+  --r-sm: 3px;
+  --r-md: 6px;
+
+  /* ── Transiciones ── */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.87, 0, 0.13, 1);
+}
+
+/* =============================================
+   RESET & BASE
+   ============================================= */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--carbon);
+  color: var(--cream);
+  line-height: 1.65;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--copper);
+  color: var(--cream);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img, video {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+}
+
+/* =============================================
+   GRAIN OVERLAY — Textura de grano fino
+   ============================================= */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+}
+
+/* =============================================
+   TIPOGRAFÍA
+   ============================================= */
+
+/* Display — Bebas Neue, impacto máximo */
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Serif elegante — DM Serif Display */
+.t-serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+h1 { font-size: clamp(4rem, 10vw, 9rem); }
+h2 { font-size: clamp(3rem, 6vw, 6rem); }
+h3 { font-size: clamp(1.8rem, 3vw, 3rem); }
+h4 { font-size: clamp(1.2rem, 2vw, 1.8rem); }
+
+/* Eyebrow label — label pequeño de sección */
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fog-light);
+}
+
+.label::before {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 1px;
+  background: var(--copper);
+}
+
+.label-copper {
+  color: var(--copper-light);
+}
+.label-copper::before {
+  background: var(--copper);
+}
+
+/* Copper accent text */
+.t-copper {
+  color: var(--copper);
+}
+
+/* Texto vertical */
+.t-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+}
+
+/* Número gigante decorativo */
+.t-num {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--wire);
+}
+
+/* =============================================
+   LAYOUT
+   ============================================= */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+/* Columnas editoriales */
+.col-7 { width: 58.33%; }
+.col-5 { width: 41.67%; }
+
+/* =============================================
+   BOTONES — Diseño editorial, mínimo radio
+   ============================================= */
+
+/* Botón primario — copper sólido */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 28px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cream);
+  background: var(--copper);
+  border: 1px solid var(--copper);
+  border-radius: var(--r-sm);
+  transition: background 0.25s var(--ease-out), color 0.25s, transform 0.2s var(--ease-out);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--cream);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.btn-primary:hover {
+  color: var(--carbon);
+}
+
+.btn-primary:hover::after {
+  transform: scaleX(1);
+}
+
+.btn-primary span,
+.btn-primary svg {
+  position: relative;
+  z-index: 1;
+}
+
+/* Botón secundario — contorno cream */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 27px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cream);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  transition: border-color 0.25s, color 0.25s, transform 0.2s var(--ease-out);
+}
+
+.btn-secondary:hover {
+  border-color: var(--cream-dim);
+  color: var(--cream);
+  transform: translateY(-1px);
+}
+
+/* Botón ghost con flecha animada */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+  background: transparent;
+  border: none;
+  padding: 0;
+  transition: color 0.2s;
+}
+
+.btn-ghost .arrow {
+  display: inline-block;
+  transition: transform 0.3s var(--ease-out);
+}
+
+.btn-ghost:hover {
+  color: var(--cream);
+}
+
+.btn-ghost:hover .arrow {
+  transform: translateX(6px);
+}
+
+/* Botón copper outline */
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--copper-light);
+  background: transparent;
+  border: 1px solid var(--border-copper);
+  border-radius: var(--r-sm);
+  transition: all 0.25s;
+}
+
+.btn-outline:hover {
+  background: rgba(196, 98, 45, 0.1);
+  border-color: var(--copper);
+  color: var(--copper-light);
+}
+
+/* =============================================
+   BADGE / CHIP
+   ============================================= */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(196, 98, 45, 0.12);
+  border: 1px solid var(--border-copper);
+  border-radius: 2px;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--copper-light);
+}
+
+.badge-cream {
+  background: rgba(240, 235, 224, 0.06);
+  border-color: var(--border);
+  color: var(--cream-dim);
+}
+
+.badge-oxide {
+  background: rgba(74, 103, 65, 0.15);
+  border-color: rgba(74, 103, 65, 0.3);
+  color: #7fa870;
+}
+
+/* =============================================
+   LÍNEA DIVISORA
+   ============================================= */
+.divider {
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+}
+
+.divider-copper {
+  background: linear-gradient(90deg, transparent, var(--copper), transparent);
+  opacity: 0.4;
+}
+
+/* =============================================
+   CARDS — Estilo editorial, sin sombras suaves
+   ============================================= */
+.card {
+  background: var(--graphite);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.card:hover {
+  border-color: var(--border-copper);
+  background: var(--steel);
+}
+
+/* =============================================
+   FORMULARIOS
+   ============================================= */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fog-light);
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  width: 100%;
+  padding: 13px 16px;
+  background: rgba(240, 235, 224, 0.03);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--cream);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  transition: border-color 0.2s, background 0.2s;
+  outline: none;
+}
+
+.form-input::placeholder,
+.form-textarea::placeholder {
+  color: var(--fog);
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: var(--copper);
+  background: rgba(196, 98, 45, 0.05);
+}
+
+.form-select {
+  appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a7771' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 40px;
+}
+
+.form-select option {
+  background: var(--graphite);
+  color: var(--cream);
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+/* =============================================
+   SCROLLBAR
+   ============================================= */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--carbon); }
+::-webkit-scrollbar-thumb { background: var(--wire); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--copper); }
+
+/* =============================================
+   KEYFRAMES — Animaciones editoriales
+   ============================================= */
+
+/* Reveal por máscara vertical */
+@keyframes revealUp {
+  from { clip-path: inset(100% 0 0 0); opacity: 0; }
+  to   { clip-path: inset(0% 0 0 0); opacity: 1; }
+}
+
+/* Reveal por máscara horizontal */
+@keyframes revealRight {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0% 0 0); }
+}
+
+/* Fade simple */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Línea que aparece */
+@keyframes lineGrow {
+  from { transform: scaleX(0); transform-origin: left; }
+  to   { transform: scaleX(1); transform-origin: left; }
+}
+
+/* Flotante suave */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-8px); }
+}
+
+/* Spin muy lento */
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Pulso de borde */
+@keyframes borderPulse {
+  0%, 100% { border-color: var(--border-copper); }
+  50%       { border-color: var(--copper); }
+}
+
+/* Counter up */
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Marque scroll */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.animate-reveal-up {
+  animation: revealUp 0.9s var(--ease-out) both;
+}
+.animate-fade-in {
+  animation: fadeIn 0.8s ease both;
+}
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+.animate-spin-slow {
+  animation: spinSlow 20s linear infinite;
+}
+
+.delay-100 { animation-delay: 0.1s; }
+.delay-200 { animation-delay: 0.2s; }
+.delay-300 { animation-delay: 0.3s; }
+.delay-400 { animation-delay: 0.4s; }
+.delay-500 { animation-delay: 0.5s; }
+.delay-600 { animation-delay: 0.6s; }
+.delay-700 { animation-delay: 0.7s; }
+.delay-800 { animation-delay: 0.8s; }
+
+/* =============================================
+   LÍNEAS TÉCNICAS — Patrón de plano industrial
+   ============================================= */
+.technical-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(240, 235, 224, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240, 235, 224, 0.025) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+.technical-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(240, 235, 224, 0.04) 1px, transparent 1px);
+  background-size: 100% 120px;
+}
+
+/* =============================================
+   SCROLL PROGRESS BAR
+   ============================================= */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: var(--copper);
+  z-index: 10000;
+  transform-origin: left;
+  transition: transform 0.1s linear;
+}
+
+/* =============================================
+   UTILIDADES RESPONSIVE
+   ============================================= */
+@media (max-width: 1024px) {
+  :root {
+    --gutter: 28px;
+  }
+  h1 { font-size: clamp(3.5rem, 10vw, 6rem); }
+  h2 { font-size: clamp(2.5rem, 7vw, 4rem); }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --gutter: 20px;
+  }
+  h1 { font-size: clamp(3rem, 13vw, 5rem); }
+  h2 { font-size: clamp(2rem, 9vw, 3rem); }
+  h3 { font-size: clamp(1.5rem, 6vw, 2rem); }
+  .t-vertical { writing-mode: initial; transform: none; }
+}
+
+/* =============================================
+   LEGACY ALIASES — Mantener compatibilidad
+   con páginas de admin/cotizar que usan clases
+   del sistema de diseño anterior
+   ============================================= */
+.text-gradient {
+  color: var(--copper);
+}
+
+.section-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--copper-light);
+  margin-bottom: 16px;
+}
+
+.section-tag::before {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 1px;
+  background: var(--copper);
+}
+
+.grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(240,235,224,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240,235,224,0.02) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events: none;
+}
+
+/* Legacy card hover */
+.card:hover {
+  transform: none;
+}
+
+/* Legacy noise-overlay alias */
+.noise-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+/* Legacy blue-steel vars for admin page */
+:root {
+  --blue-steel: #60a5fa;
+  --blue-steel-dark: #3b82f6;
+  --orange: var(--copper);
+  --orange-light: var(--copper-light);
+  --orange-glow: rgba(196, 98, 45, 0.15);
+  --text-primary: var(--cream);
+  --text-secondary: var(--cream-dim);
+  --text-muted: var(--fog);
+  --bg-card: var(--graphite);
+  --bg-card-hover: var(--steel);
+  --border-color: var(--border);
+  --border-hover: var(--border-copper);
+  --shadow-card: 0 4px 24px rgba(0,0,0,0.5);
+  --shadow-orange: 0 0 30px rgba(196, 98, 45, 0.15);
+  --font-display: 'Bebas Neue', 'Inter', sans-serif;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --section-padding: 96px;
+  --container-max: 1400px;
+}
+
+/* Badge-blue override */
+.badge-blue {
+  background: rgba(96, 165, 250, 0.1);
+  border-color: rgba(96, 165, 250, 0.2);
+  color: var(--blue-steel);
+}

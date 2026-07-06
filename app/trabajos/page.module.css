@@ -1,0 +1,166 @@
+/* ════════════════════════════════════════════
+   TRABAJOS PAGE — CSS
+   ════════════════════════════════════════════ */
+
+.main {
+  min-height: 100svh;
+  background: var(--carbon);
+}
+
+/* ── Header ── */
+.header {
+  position: relative;
+  padding: 200px 0 80px;
+  background: var(--graphite);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.headerInner {
+  position: relative;
+  z-index: 2;
+}
+
+.title {
+  margin-top: 24px;
+  margin-bottom: 48px;
+  display: flex;
+  flex-direction: column;
+}
+
+.titleLine {
+  font-size: clamp(3.5rem, 8vw, 7.5rem);
+  line-height: 0.9;
+}
+
+/* ── Filters ── */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.filterBtn {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fog);
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  background: transparent;
+  transition: all 0.3s;
+}
+
+.filterBtn:hover {
+  border-color: var(--copper-light);
+  color: var(--cream);
+}
+
+.filterActive {
+  background: var(--copper);
+  border-color: var(--copper);
+  color: var(--carbon);
+  font-weight: 600;
+}
+
+/* ── Masonry Gallery ── */
+.gallery {
+  padding: 80px 0 120px;
+  background: var(--carbon);
+}
+
+/* Usamos CSS columns para un Masonry real */
+.masonryGrid {
+  column-count: 3;
+  column-gap: 20px;
+}
+
+@media (max-width: 1024px) {
+  .masonryGrid { column-count: 2; }
+}
+@media (max-width: 600px) {
+  .masonryGrid { column-count: 1; }
+}
+
+.masonryItem {
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+
+/* Variaciones de tamaño para el Masonry */
+.workCard {
+  position: relative;
+  width: 100%;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--graphite);
+}
+
+.square { aspect-ratio: 1 / 1; }
+.tall { aspect-ratio: 3 / 4; }
+.wide { aspect-ratio: 4 / 3; }
+.large { aspect-ratio: 3 / 4; }
+
+.workCard img {
+  transition: transform 0.8s var(--ease-out);
+}
+
+.workCard:hover img {
+  transform: scale(1.05);
+}
+
+.workOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(14,13,11,0.9) 0%, rgba(14,13,11,0.4) 40%, transparent 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 32px 24px;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.workCard:hover .workOverlay {
+  opacity: 1;
+}
+
+.workCat {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--copper-light);
+  margin-bottom: 8px;
+  transform: translateY(10px);
+  transition: transform 0.4s var(--ease-out);
+}
+
+.workCard:hover .workCat {
+  transform: translateY(0);
+}
+
+.workTitle {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  color: var(--cream);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  transform: translateY(10px);
+  transition: transform 0.4s var(--ease-out) 0.05s;
+}
+
+.workCard:hover .workTitle {
+  transform: translateY(0);
+}
+
+.emptyState {
+  padding: 80px 0;
+  text-align: center;
+  color: var(--fog);
+  font-size: 1.1rem;
+}

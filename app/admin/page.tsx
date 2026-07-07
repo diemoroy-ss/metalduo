@@ -6,7 +6,8 @@ import {
   signInWithEmailAndPassword, 
   onAuthStateChanged, 
   signOut, 
-  User 
+  User,
+  updatePassword
 } from 'firebase/auth';
 import { 
   collection, 
@@ -53,6 +54,14 @@ interface PreciosConfig {
   materiales: { id: string; nombre: string; precioKg: number }[];
 }
 
+interface UsuarioDoc {
+  id: string;
+  nombre: string;
+  email: string;
+  rol: 'admin' | 'vendedor' | 'cliente';
+  estado: 'pendiente' | 'activo';
+}
+
 export default function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -63,7 +72,7 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('');
 
   // App Tabs
-  const [activeTab, setActiveTab] = useState<'leads' | 'precios'>('leads');
+  const [activeTab, setActiveTab] = useState<'leads' | 'precios' | 'usuarios'>('leads');
 
   // Leads State
   const [cotizaciones, setCotizaciones] = useState<CotizacionDoc[]>([]);
@@ -80,10 +89,66 @@ export default function AdminPage() {
   const [editedCotizacionText, setEditedCotizacionText] = useState('');
   const [trainingStatus, setTrainingStatus] = useState<'idle' | 'saving' | 'success'>('idle');
 
+  // Usuarios State
+  const [role, setRole] = useState<'admin' | 'vendedor' | 'cliente' | null>(null);
+  const [usuarios, setUsuarios] = useState<UsuarioDoc[]>([]);
+  const [usuariosLoading, setUsuariosLoading] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('metalduo');
+  const [newUserRole, setNewUserRole] = useState<'admin' | 'vendedor' | 'cliente'>('vendedor');
+  const [creatingUser, setCreatingUser] = useState(false);
+
+  // Editing User State
+  const [editingUser, setEditingUser] = useState<UsuarioDoc | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserRole, setEditUserRole] = useState<'admin' | 'vendedor' | 'cliente'>('vendedor');
+  const [editUserEstado, setEditUserEstado] = useState<'pendiente' | 'activo'>('pendiente');
+  const [editUserCambiarPassword, setEditUserCambiarPassword] = useState(false);
+
+  // Forced Password Change State
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [newPasswordVal, setNewPasswordVal] = useState('');
+  const [confirmPasswordVal, setConfirmPasswordVal] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [changePasswordError, setChangePasswordError] = useState('');
+
   // We check if the logged in user is the admin.
   // Using an environment variable or falling back to a default if not set.
   const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'santisoftai@gmail.com';
-  const isAdmin = user?.email?.toLowerCase() === adminEmail.toLowerCase();
+  const isSuperAdmin = user?.email?.toLowerCase() === adminEmail.toLowerCase();
+  const isAdmin = isSuperAdmin || role === 'admin';
+  const isVendedor = role === 'vendedor';
+
+  // Load user role and status from Firestore
+  useEffect(() => {
+    const loadUserRoleAndStatus = async () => {
+      if (!user) {
+        setRole(null);
+        setMustChangePassword(false);
+        return;
+      }
+      try {
+        const docRef = doc(db, 'usuarios', user.email?.toLowerCase() || '');
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setRole(data.rol || 'cliente');
+          if (data.cambiarPassword === true) {
+            setMustChangePassword(true);
+          }
+        } else {
+          setRole('cliente');
+          setMustChangePassword(false);
+        }
+      } catch (err) {
+        console.error('Error fetching user role/status:', err);
+        setRole('cliente');
+        setMustChangePassword(false);
+      }
+    };
+    loadUserRoleAndStatus();
+  }, [user]);
 
   // Auth Listener
   useEffect(() => {
@@ -104,8 +169,8 @@ export default function AdminPage() {
       const list: CotizacionDoc[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data() as Omit<CotizacionDoc, 'id'>;
-        // Si es el superadministrador, ve todo. Si no, solo ve las asociadas a su email.
-        if (isAdmin || data.cliente?.email?.toLowerCase() === user.email?.toLowerCase()) {
+        // Si es administrador o vendedor, ve todo. Si no, solo ve las asociadas a su email.
+        if (isAdmin || isVendedor || data.cliente?.email?.toLowerCase() === user.email?.toLowerCase()) {
           list.push({ id: doc.id, ...data } as CotizacionDoc);
         }
       });
@@ -119,7 +184,7 @@ export default function AdminPage() {
 
   // Fetch Precios Config
   const fetchPrecios = async () => {
-    if (!isAdmin) return; // Solo el admin puede cargar/ver la configuración de precios base
+    if (!isAdmin && !isVendedor) return; // Solo el personal autorizado puede ver precios
     try {
       const docSnap = await getDoc(doc(db, 'configuracion', 'precios'));
       if (docSnap.exists()) {
@@ -150,12 +215,247 @@ export default function AdminPage() {
     }
   };
 
+  // Fetch Users from Firestore (Only for admins)
+  const fetchUsuarios = async () => {
+    if (!isAdmin) return;
+    setUsuariosLoading(true);
+    try {
+      const querySnapshot = await getDocs(collection(db, 'usuarios'));
+      const list: UsuarioDoc[] = [];
+      querySnapshot.forEach((doc) => {
+        list.push({ id: doc.id, ...doc.data() } as UsuarioDoc);
+      });
+      setUsuarios(list);
+    } catch (err) {
+      console.error('Error fetching users:', err);
+    } finally {
+      setUsuariosLoading(false);
+    }
+  };
+
+  // Create User and notify n8n
+  const handleCreateUsuario = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newUserName || !newUserEmail || !newUserPassword) {
+      alert('Por favor, completa todos los campos.');
+      return;
+    }
+
+    setCreatingUser(true);
+    try {
+      const emailLower = newUserEmail.toLowerCase().trim();
+      
+      // 1. Guardar en Firestore colección 'usuarios'
+      const userRef = doc(db, 'usuarios', emailLower);
+      const userData = {
+        nombre: newUserName,
+        email: emailLower,
+        rol: newUserRole,
+        estado: 'pendiente' as const,
+        cambiarPassword: true, // Obliga a cambiar contraseña en primer acceso
+      };
+      
+      await setDoc(userRef, userData);
+
+      // Generar plantilla de correo HTML
+      const emailHtml = `
+        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; padding: 30px; border: 1px solid #334155; border-radius: 12px; background-color: #0f172a; color: #f8fafc;">
+          <div style="text-align: center; margin-bottom: 20px;">
+            <h1 style="color: #f97316; font-size: 24px; margin: 0; text-transform: uppercase; letter-spacing: 1px;">Metalduo SPA</h1>
+            <p style="color: #94a3b8; font-size: 14px; margin: 5px 0 0 0;">Panel de Control Administrativo</p>
+          </div>
+          
+          <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;" />
+          
+          <p style="font-size: 16px; line-height: 1.6; color: #cbd5e1;">Hola <strong>${newUserName}</strong>,</p>
+          
+          <p style="font-size: 15px; line-height: 1.6; color: #cbd5e1;">Se ha registrado tu acceso al sistema de administración de Metalduo con el rol de <strong style="color: #38bdf8; text-transform: capitalize;">${newUserRole}</strong>.</p>
+          
+          <div style="background-color: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 8px; margin: 25px 0;">
+            <h3 style="color: #f8fafc; margin-top: 0; margin-bottom: 15px; font-size: 16px;">Tus credenciales de ingreso:</h3>
+            <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;"><strong>Correo:</strong> ${emailLower}</p>
+            <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;">
+              <strong>Contraseña temporal:</strong> 
+              <code style="background-color: #0f172a; color: #f97316; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 15px; font-weight: bold; border: 1px solid #334155;">${newUserPassword}</code>
+            </p>
+          </div>
+          
+          <div style="background-color: rgba(249, 115, 22, 0.1); border-left: 4px solid #f97316; padding: 15px; border-radius: 4px; margin: 25px 0;">
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #ffedd5;">
+              ⚠️ <strong>Importante:</strong> Al ingresar por primera vez, el sistema te obligará a cambiar esta contraseña inicial por una segura y personal de tu elección.
+            </p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0 20px 0;">
+            <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/admin" style="background-color: #f97316; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px; display: inline-block; box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);">
+              Acceder al Sistema
+            </a>
+          </div>
+          
+          <hr style="border: 0; border-top: 1px solid #334155; margin: 25px 0 20px 0;" />
+          
+          <p style="font-size: 12px; color: #64748b; text-align: center; margin: 0;">
+            Este es un correo automático. Por favor no respondas directamente a este mensaje.
+          </p>
+        </div>
+      `;
+
+      // 2. Disparar el webhook de n8n
+      const webhookUrl = process.env.NEXT_PUBLIC_N8N_CREATE_USER_WEBHOOK;
+      if (webhookUrl) {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            to: emailLower,
+            subject: 'Bienvenido a Metalduo - Acceso al Sistema',
+            html: emailHtml,
+            // Adicionales por si el workflow de n8n quiere registrar el usuario en Firebase Auth usando estos campos
+            nombre: newUserName,
+            password: newUserPassword,
+            rol: newUserRole
+          }),
+        });
+      } else {
+        console.warn('URL de webhook de n8n no configurada.');
+      }
+
+      alert(`Usuario ${newUserName} creado con éxito. Se ha enviado el correo de bienvenida vía n8n.`);
+      
+      // Limpiar formulario y recargar lista
+      setNewUserName('');
+      setNewUserEmail('');
+      setNewUserPassword('metalduo');
+      setNewUserRole('vendedor');
+      fetchUsuarios();
+    } catch (err: any) {
+      console.error('Error al crear usuario:', err);
+      alert('Ocurrió un error al registrar el usuario: ' + err.message);
+    } finally {
+      setCreatingUser(false);
+    }
+  };
+
+  // Actualizar usuario en Firestore
+  const handleUpdateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+
+    try {
+      const userRef = doc(db, 'usuarios', editingUser.id);
+      await updateDoc(userRef, {
+        nombre: editUserName,
+        rol: editUserRole,
+        estado: editUserEstado,
+        cambiarPassword: editUserCambiarPassword
+      });
+      alert('Usuario actualizado con éxito.');
+      setEditingUser(null);
+      fetchUsuarios();
+    } catch (err: any) {
+      console.error('Error al actualizar usuario:', err);
+      alert('Error al actualizar: ' + err.message);
+    }
+  };
+
+  // Reenviar correo de bienvenida vía n8n
+  const handleResendWelcomeEmail = async (usr: UsuarioDoc) => {
+    const confirmSend = confirm(`¿Estás seguro de que deseas reenviar el correo de bienvenida a ${usr.nombre} (${usr.email})? Esto restablecerá su contraseña temporal a 'metalduo' y le obligará a cambiarla al ingresar.`);
+    if (!confirmSend) return;
+
+    try {
+      // 1. Restablecer flags en Firestore
+      const userRef = doc(db, 'usuarios', usr.id);
+      await updateDoc(userRef, {
+        cambiarPassword: true,
+        estado: 'pendiente'
+      });
+
+      // 2. Generar plantilla HTML
+      const emailHtml = `
+        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; padding: 30px; border: 1px solid #334155; border-radius: 12px; background-color: #0f172a; color: #f8fafc;">
+          <div style="text-align: center; margin-bottom: 20px;">
+            <h1 style="color: #f97316; font-size: 24px; margin: 0; text-transform: uppercase; letter-spacing: 1px;">Metalduo SPA</h1>
+            <p style="color: #94a3b8; font-size: 14px; margin: 5px 0 0 0;">Panel de Control Administrativo</p>
+          </div>
+          
+          <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;" />
+          
+          <p style="font-size: 16px; line-height: 1.6; color: #cbd5e1;">Hola <strong>${usr.nombre}</strong>,</p>
+          
+          <p style="font-size: 15px; line-height: 1.6; color: #cbd5e1;">Se ha reenviado tu invitación de acceso al sistema de administración de Metalduo con el rol de <strong style="color: #38bdf8; text-transform: capitalize;">${usr.rol}</strong>.</p>
+          
+          <div style="background-color: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 8px; margin: 25px 0;">
+            <h3 style="color: #f8fafc; margin-top: 0; margin-bottom: 15px; font-size: 16px;">Tus credenciales de ingreso:</h3>
+            <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;"><strong>Correo:</strong> ${usr.email}</p>
+            <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;">
+              <strong>Contraseña temporal:</strong> 
+              <code style="background-color: #0f172a; color: #f97316; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 15px; font-weight: bold; border: 1px solid #334155;">metalduo</code>
+            </p>
+          </div>
+          
+          <div style="background-color: rgba(249, 115, 22, 0.1); border-left: 4px solid #f97316; padding: 15px; border-radius: 4px; margin: 25px 0;">
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #ffedd5;">
+              ⚠️ <strong>Importante:</strong> Al ingresar, el sistema te obligará a cambiar esta contraseña inicial por una segura y personal de tu elección.
+            </p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0 20px 0;">
+            <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/admin" style="background-color: #f97316; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px; display: inline-block; box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);">
+              Acceder al Sistema
+            </a>
+          </div>
+          
+          <hr style="border: 0; border-top: 1px solid #334155; margin: 25px 0 20px 0;" />
+          
+          <p style="font-size: 12px; color: #64748b; text-align: center; margin: 0;">
+            Este es un correo automático. Por favor no respondas directamente a este mensaje.
+          </p>
+        </div>
+      `;
+
+      // 3. Llamar al webhook
+      const webhookUrl = process.env.NEXT_PUBLIC_N8N_CREATE_USER_WEBHOOK;
+      if (webhookUrl) {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            to: usr.email,
+            subject: 'Reenvío: Bienvenido a Metalduo - Acceso al Sistema',
+            html: emailHtml,
+            nombre: usr.nombre,
+            password: 'metalduo',
+            rol: usr.rol
+          }),
+        });
+        alert('Correo de bienvenida reenviado con éxito.');
+      } else {
+        alert('Error: URL del webhook n8n no configurada.');
+      }
+      fetchUsuarios();
+    } catch (err: any) {
+      console.error('Error al reenviar correo:', err);
+      alert('Error: ' + err.message);
+    }
+  };
+
   useEffect(() => {
     if (user) {
       fetchLeads();
       fetchPrecios();
     }
-  }, [user, user?.email]);
+  }, [user, user?.email, role]);
+
+  useEffect(() => {
+    if (activeTab === 'usuarios') {
+      fetchUsuarios();
+    }
+  }, [activeTab]);
 
   // Logins
   const handleGoogleLogin = async () => {
@@ -180,6 +480,50 @@ export default function AdminPage() {
   const handleLogout = () => {
     signOut(auth);
     setSelectedCot(null);
+  };
+
+  // Actualizar contraseña obligatoria en primer ingreso
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChangePasswordError('');
+    
+    if (newPasswordVal.length < 6) {
+      setChangePasswordError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (newPasswordVal !== confirmPasswordVal) {
+      setChangePasswordError('Las contraseñas no coinciden.');
+      return;
+    }
+
+    if (!auth.currentUser) {
+      setChangePasswordError('No se pudo encontrar el usuario autenticado.');
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      // 1. Actualizar contraseña en Firebase Auth
+      await updatePassword(auth.currentUser, newPasswordVal);
+
+      // 2. Actualizar estado en Firestore
+      const emailLower = auth.currentUser.email?.toLowerCase() || '';
+      const userRef = doc(db, 'usuarios', emailLower);
+      await updateDoc(userRef, {
+        cambiarPassword: false,
+        estado: 'activo'
+      });
+
+      alert('Contraseña actualizada con éxito. ¡Bienvenido a Metalduo!');
+      setMustChangePassword(false);
+      setNewPasswordVal('');
+      setConfirmPasswordVal('');
+    } catch (err: any) {
+      console.error('Error al actualizar contraseña:', err);
+      setChangePasswordError('Error al actualizar: ' + err.message);
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   // Sincronizar cotización para edición cuando se selecciona un lead
@@ -378,6 +722,73 @@ export default function AdminPage() {
     );
   }
 
+  // ──────── PANTALLA CAMBIO DE CONTRASEÑA OBLIGATORIO ────────
+  if (mustChangePassword) {
+    return (
+      <>
+        <Navbar />
+        <main className={styles.loginMain}>
+          <div className="grid-bg" aria-hidden="true" />
+          <div className={`card ${styles.loginCard}`}>
+            <h2 style={{ color: 'var(--orange)', textAlign: 'center' }}>🔑 Cambiar Contraseña</h2>
+            <p className={styles.loginSubtitle}>
+              Detectamos que es tu primer ingreso con una contraseña temporal. Por seguridad, debes definir una nueva contraseña.
+            </p>
+
+            {changePasswordError && <div className={styles.loginError}>{changePasswordError}</div>}
+
+            <form onSubmit={handleChangePassword} className={styles.loginForm}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="change-new-password">Nueva Contraseña</label>
+                <input
+                  id="change-new-password"
+                  type="password"
+                  className="form-input"
+                  placeholder="Mínimo 6 caracteres"
+                  required
+                  value={newPasswordVal}
+                  onChange={(e) => setNewPasswordVal(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="change-confirm-password">Confirmar Nueva Contraseña</label>
+                <input
+                  id="change-confirm-password"
+                  type="password"
+                  className="form-input"
+                  placeholder="Repite la nueva contraseña"
+                  required
+                  value={confirmPasswordVal}
+                  onChange={(e) => setConfirmPasswordVal(e.target.value)}
+                />
+              </div>
+
+              <button 
+                type="submit" 
+                className="btn-primary" 
+                style={{ width: '100%', justifyContent: 'center', marginTop: '8px' }} 
+                disabled={changingPassword}
+              >
+                {changingPassword ? 'Actualizando...' : 'Actualizar y Entrar'}
+              </button>
+            </form>
+
+            <button 
+              type="button" 
+              onClick={handleLogout} 
+              className="btn-secondary" 
+              style={{ width: '100%', justifyContent: 'center', marginTop: '4px' }}
+            >
+              Cancelar y Salir
+            </button>
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
   // ──────── PANEL ADMINISTRATIVO PRINCIPAL ────────
   return (
     <>
@@ -387,8 +798,10 @@ export default function AdminPage() {
           <div className="container">
             <div className={styles.headerRow}>
               <div>
-                <span className={`badge ${isAdmin ? 'badge-blue' : ''}`}>{isAdmin ? 'Administrador' : 'Cliente'}</span>
-                <h1>{isAdmin ? 'Panel de ' : 'Mis '}<span className="text-gradient">{isAdmin ? 'Control' : 'Cotizaciones'}</span></h1>
+                <span className={`badge ${(isAdmin || isVendedor) ? 'badge-blue' : ''}`}>
+                  {isSuperAdmin ? 'Super Admin' : isAdmin ? 'Administrador' : isVendedor ? 'Vendedor' : 'Cliente'}
+                </span>
+                <h1>{(isAdmin || isVendedor) ? 'Panel de ' : 'Mis '}<span className="text-gradient">{(isAdmin || isVendedor) ? 'Control' : 'Cotizaciones'}</span></h1>
               </div>
               <div className={styles.userControls}>
                 <span className={styles.userInfo}>{user.email}</span>
@@ -402,14 +815,22 @@ export default function AdminPage() {
                 className={`${styles.tabBtn} ${activeTab === 'leads' ? styles.tabBtnActive : ''}`}
                 onClick={() => setActiveTab('leads')}
               >
-                {isAdmin ? '📥 Cotizaciones y Leads' : '📋 Historial de Mis Cotizaciones'}
+                {(isAdmin || isVendedor) ? '📥 Cotizaciones y Leads' : '📋 Historial de Mis Cotizaciones'}
               </button>
-              {isAdmin && (
+              {(isAdmin || isVendedor) && (
                 <button 
                   className={`${styles.tabBtn} ${activeTab === 'precios' ? styles.tabBtnActive : ''}`}
                   onClick={() => setActiveTab('precios')}
                 >
                   ⚙️ Precios Base y Materiales
+                </button>
+              )}
+              {isAdmin && (
+                <button 
+                  className={`${styles.tabBtn} ${activeTab === 'usuarios' ? styles.tabBtnActive : ''}`}
+                  onClick={() => setActiveTab('usuarios')}
+                >
+                  👥 Gestionar Usuarios
                 </button>
               )}
             </div>
@@ -721,6 +1142,253 @@ export default function AdminPage() {
               ) : (
                 <p>Cargando lista de tarifas...</p>
               )}
+            </div>
+          )}
+
+          {/* TAB 3: GESTIÓN DE USUARIOS */}
+          {activeTab === 'usuarios' && isAdmin && (
+            <div className={styles.usuariosLayout}>
+              {/* Listado de usuarios */}
+              <div className={`card ${styles.usuariosCard}`}>
+                <div className={styles.cardHeader}>
+                  <h2>Usuarios Registrados</h2>
+                  <span className="badge">{usuarios.length} usuarios</span>
+                </div>
+                {usuariosLoading ? (
+                  <p>Cargando lista de usuarios...</p>
+                ) : usuarios.length === 0 ? (
+                  <div className={styles.emptyState}>
+                    <p>No hay otros usuarios registrados en el sistema todavía.</p>
+                  </div>
+                ) : (
+                  <div className={styles.usuariosList}>
+                    {/* Super Admin hardcoded display */}
+                    <div className={styles.usuarioRow}>
+                      <div className={styles.usuarioMeta}>
+                        <span className={styles.usuarioName}>Super Administrador (Taller)</span>
+                        <span className={styles.usuarioEmail}>{adminEmail}</span>
+                      </div>
+                      <div className={styles.usuarioBadges}>
+                        <span className={`${styles.badgeRol} ${styles.badgeRol_admin}`}>Admin</span>
+                        <span className={`${styles.badgeEstado} ${styles.badgeEstado_activo}`}>Activo</span>
+                      </div>
+                    </div>
+                    {usuarios
+                      .filter(u => u.email?.toLowerCase() !== adminEmail.toLowerCase())
+                      .map((usr) => (
+                        <div key={usr.id} className={styles.usuarioRow}>
+                          <div className={styles.usuarioMeta}>
+                            <span className={styles.usuarioName}>{usr.nombre}</span>
+                            <span className={styles.usuarioEmail}>{usr.email}</span>
+                          </div>
+                          <div className={styles.usuarioBadges}>
+                            <span className={`${styles.badgeRol} ${styles['badgeRol_' + usr.rol]}`}>
+                              {usr.rol}
+                            </span>
+                            <span className={`${styles.badgeEstado} ${styles['badgeEstado_' + usr.estado]}`}>
+                              {usr.estado}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUser(usr);
+                                setEditUserName(usr.nombre);
+                                setEditUserRole(usr.rol);
+                                setEditUserEstado(usr.estado);
+                                setEditUserCambiarPassword((usr as any).cambiarPassword || false);
+                              }}
+                              className="btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+                            >
+                              ✏️ Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleResendWelcomeEmail(usr)}
+                              className="btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: '0.78rem', borderColor: 'var(--orange-light)', color: 'var(--orange-light)' }}
+                            >
+                              ✉️ Reenviar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Formulario de edición o creación */}
+              <div className={`card ${styles.usuariosCard}`}>
+                {editingUser ? (
+                  <>
+                    <h2>Editar Usuario</h2>
+                    <p className={styles.cardDesc} style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
+                      Modifica los permisos o el estado de <strong>{editingUser.email}</strong>.
+                    </p>
+
+                    <form onSubmit={handleUpdateUser} className={styles.loginForm}>
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="edit-username">Nombre Completo</label>
+                        <input
+                          id="edit-username"
+                          type="text"
+                          className="form-input"
+                          required
+                          value={editUserName}
+                          onChange={(e) => setEditUserName(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="edit-userrole">Rol del Usuario</label>
+                        <select
+                          id="edit-userrole"
+                          className="form-input"
+                          value={editUserRole}
+                          onChange={(e) => setEditUserRole(e.target.value as any)}
+                          style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+                        >
+                          <option value="vendedor">Vendedor / Ejecutante (Acceso a leads y precios)</option>
+                          <option value="admin">Administrador (Acceso total + gestión de usuarios)</option>
+                          <option value="cliente">Cliente (Solo consulta de historial propio)</option>
+                        </select>
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="edit-userestado">Estado de la Cuenta</label>
+                        <select
+                          id="edit-userestado"
+                          className="form-input"
+                          value={editUserEstado}
+                          onChange={(e) => setEditUserEstado(e.target.value as any)}
+                          style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+                        >
+                          <option value="pendiente">Pendiente (Debe cambiar contraseña inicial)</option>
+                          <option value="activo">Activo (Acceso habilitado)</option>
+                        </select>
+                      </div>
+
+                      <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+                        <input
+                          id="edit-usercambiarpassword"
+                          type="checkbox"
+                          checked={editUserCambiarPassword}
+                          onChange={(e) => setEditUserCambiarPassword(e.target.checked)}
+                          style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                        />
+                        <label htmlFor="edit-usercambiarpassword" style={{ cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                          Forzar cambio de contraseña en próximo acceso
+                        </label>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+                        <button type="submit" className="btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
+                          Guardar Cambios
+                        </button>
+                        <button 
+                          type="button" 
+                          onClick={() => setEditingUser(null)} 
+                          className="btn-secondary"
+                          style={{ justifyContent: 'center' }}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  </>
+                ) : (
+                  <>
+                    <h2>Agregar Nuevo Usuario</h2>
+                    <p className={styles.cardDesc} style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
+                      El usuario recibirá un correo con su contraseña inicial para poder acceder al sistema.
+                    </p>
+
+                    <form onSubmit={handleCreateUsuario} className={styles.loginForm}>
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="new-username">Nombre Completo</label>
+                        <input
+                          id="new-username"
+                          type="text"
+                          className="form-input"
+                          placeholder="Ej: Juan Pérez"
+                          required
+                          value={newUserName}
+                          onChange={(e) => setNewUserName(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="new-useremail">Correo Electrónico</label>
+                        <input
+                          id="new-useremail"
+                          type="email"
+                          className="form-input"
+                          placeholder="correo@ejemplo.com"
+                          required
+                          value={newUserEmail}
+                          onChange={(e) => setNewUserEmail(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="new-userpassword">Contraseña Inicial</label>
+                        <input
+                          id="new-userpassword"
+                          type="text"
+                          className="form-input"
+                          placeholder="Ej: Metalduo2026*"
+                          required
+                          value={newUserPassword}
+                          onChange={(e) => setNewUserPassword(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ marginTop: '8px', padding: '6px 12px', fontSize: '0.75rem', alignSelf: 'flex-start' }}
+                          onClick={() => {
+                            const randomPass = Math.random().toString(36).slice(-8) + 'Md*';
+                            setNewUserPassword(randomPass);
+                          }}
+                        >
+                          🎲 Generar Contraseña Aleatoria
+                        </button>
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="new-userrole">Rol del Usuario</label>
+                        <select
+                          id="new-userrole"
+                          className="form-input"
+                          value={newUserRole}
+                          onChange={(e) => setNewUserRole(e.target.value as any)}
+                          style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+                        >
+                          <option value="vendedor">Vendedor / Ejecutante (Acceso a leads y precios)</option>
+                          <option value="admin">Administrador (Acceso total + gestión de usuarios)</option>
+                          <option value="cliente">Cliente (Solo consulta de historial propio)</option>
+                        </select>
+                      </div>
+
+                      <button 
+                        type="submit" 
+                        className="btn-primary" 
+                        style={{ width: '100%', justifyContent: 'center', marginTop: '8px' }} 
+                        disabled={creatingUser}
+                      >
+                        {creatingUser ? 'Registrando y notificando...' : 'Crear y Enviar Correo'}
+                      </button>
+                    </form>
+
+                    <div className={styles.n8nIndicator}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                        <polyline points="22,6 12,13 2,6" />
+                      </svg>
+                      <span>Integrado con webhook de n8n para envío automático de emails.</span>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </div>

@@ -117,6 +117,14 @@ export default function AdminPage() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [changePasswordError, setChangePasswordError] = useState('');
 
+  // Custom Modal/Toast State
+  const [modalMessage, setModalMessage] = useState<{ 
+    title: string; 
+    text: string; 
+    type: 'success' | 'error' | 'confirm' | 'info'; 
+    onConfirm?: () => void;
+  } | null>(null);
+
   // We check if the logged in user is the admin.
   // Using an environment variable or falling back to a default if not set.
   const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'santisoftai@gmail.com';
@@ -241,7 +249,11 @@ export default function AdminPage() {
   const handleCreateUsuario = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUserName || !newUserEmail || !newUserPassword) {
-      alert('Por favor, completa todos los campos.');
+      setModalMessage({
+        title: 'Campos Incompletos',
+        text: 'Por favor, completa todos los campos del formulario.',
+        type: 'error'
+      });
       return;
     }
 
@@ -352,7 +364,11 @@ export default function AdminPage() {
         console.warn('URL de webhook de n8n no configurada.');
       }
 
-      alert(`Usuario ${newUserName} creado con éxito. Se ha enviado el correo de bienvenida vía n8n.`);
+      setModalMessage({
+        title: 'Usuario Creado',
+        text: `El usuario ${newUserName} fue registrado con éxito y se envió el correo de bienvenida vía n8n.`,
+        type: 'success'
+      });
       
       // Limpiar formulario y recargar lista
       setNewUserName('');
@@ -362,7 +378,11 @@ export default function AdminPage() {
       fetchUsuarios();
     } catch (err: any) {
       console.error('Error al crear usuario:', err);
-      alert('Ocurrió un error al registrar el usuario: ' + err.message);
+      setModalMessage({
+        title: 'Error de Registro',
+        text: 'Ocurrió un error al registrar el usuario: ' + err.message,
+        type: 'error'
+      });
     } finally {
       setCreatingUser(false);
     }
@@ -381,114 +401,150 @@ export default function AdminPage() {
         estado: editUserEstado,
         cambiarPassword: editUserCambiarPassword
       });
-      alert('Usuario actualizado con éxito.');
+      setModalMessage({
+        title: 'Usuario Actualizado',
+        text: `El usuario ${editUserName} fue modificado con éxito.`,
+        type: 'success'
+      });
       setEditingUser(null);
       fetchUsuarios();
     } catch (err: any) {
       console.error('Error al actualizar usuario:', err);
-      alert('Error al actualizar: ' + err.message);
+      setModalMessage({
+        title: 'Error de Actualización',
+        text: 'Error al actualizar: ' + err.message,
+        type: 'error'
+      });
     }
   };
 
   // Eliminar usuario de Firestore
   const handleDeleteUser = async (usr: UsuarioDoc) => {
-    const confirmDelete = confirm(`¿Estás seguro de que deseas eliminar permanentemente a ${usr.nombre} (${usr.email})? Esta acción no se puede deshacer en Firestore.`);
-    if (!confirmDelete) return;
-
-    try {
-      const userRef = doc(db, 'usuarios', usr.id);
-      await deleteDoc(userRef);
-      alert('Usuario eliminado con éxito de la base de datos.');
-      setEditingUser(null);
-      fetchUsuarios();
-    } catch (err: any) {
-      console.error('Error al eliminar usuario:', err);
-      alert('Error al eliminar: ' + err.message);
-    }
+    setModalMessage({
+      title: 'Confirmar Eliminación',
+      text: `¿Estás seguro de que deseas eliminar permanentemente a ${usr.nombre} (${usr.email})? Esta acción no se puede deshacer en Firestore.`,
+      type: 'confirm',
+      onConfirm: async () => {
+        try {
+          const userRef = doc(db, 'usuarios', usr.id);
+          await deleteDoc(userRef);
+          setModalMessage({
+            title: 'Usuario Eliminado',
+            text: 'Usuario eliminado con éxito de la base de datos.',
+            type: 'success'
+          });
+          setEditingUser(null);
+          fetchUsuarios();
+        } catch (err: any) {
+          console.error('Error al eliminar usuario:', err);
+          setModalMessage({
+            title: 'Error al Eliminar',
+            text: 'Error al eliminar: ' + err.message,
+            type: 'error'
+          });
+        }
+      }
+    });
   };
 
   // Reenviar correo de bienvenida vía n8n
   const handleResendWelcomeEmail = async (usr: UsuarioDoc) => {
-    const confirmSend = confirm(`¿Estás seguro de que deseas reenviar el correo de bienvenida a ${usr.nombre} (${usr.email})? Esto restablecerá su contraseña temporal a 'metalduo' y le obligará a cambiarla al ingresar.`);
-    if (!confirmSend) return;
+    setModalMessage({
+      title: 'Confirmar Reenvío',
+      text: `¿Deseas reenviar el correo de bienvenida a ${usr.nombre} (${usr.email})? Se restablecerá su clave temporal a 'metalduo' y se le obligará a cambiarla al ingresar.`,
+      type: 'confirm',
+      onConfirm: async () => {
+        try {
+          // 1. Restablecer flags en Firestore
+          const userRef = doc(db, 'usuarios', usr.id);
+          await updateDoc(userRef, {
+            cambiarPassword: true,
+            estado: 'pendiente'
+          });
 
-    try {
-      // 1. Restablecer flags en Firestore
-      const userRef = doc(db, 'usuarios', usr.id);
-      await updateDoc(userRef, {
-        cambiarPassword: true,
-        estado: 'pendiente'
-      });
+          // 2. Generar plantilla HTML
+          const emailHtml = `
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; padding: 30px; border: 1px solid #334155; border-radius: 12px; background-color: #0f172a; color: #f8fafc;">
+              <div style="text-align: center; margin-bottom: 20px;">
+                <h1 style="color: #f97316; font-size: 24px; margin: 0; text-transform: uppercase; letter-spacing: 1px;">Metalduo SPA</h1>
+                <p style="color: #94a3b8; font-size: 14px; margin: 5px 0 0 0;">Panel de Control Administrativo</p>
+              </div>
+              
+              <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;" />
+              
+              <p style="font-size: 16px; line-height: 1.6; color: #cbd5e1;">Hola <strong>${usr.nombre}</strong>,</p>
+              
+              <p style="font-size: 15px; line-height: 1.6; color: #cbd5e1;">Se ha reenviado tu invitación de acceso al sistema de administración de Metalduo con el rol de <strong style="color: #38bdf8; text-transform: capitalize;">${usr.rol}</strong>.</p>
+              
+              <div style="background-color: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 8px; margin: 25px 0;">
+                <h3 style="color: #f8fafc; margin-top: 0; margin-bottom: 15px; font-size: 16px;">Tus credenciales de ingreso:</h3>
+                <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;"><strong>Correo:</strong> ${usr.email}</p>
+                <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;">
+                  <strong>Contraseña temporal:</strong> 
+                  <code style="background-color: #0f172a; color: #f97316; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 15px; font-weight: bold; border: 1px solid #334155;">metalduo</code>
+                </p>
+              </div>
+              
+              <div style="background-color: rgba(249, 115, 22, 0.1); border-left: 4px solid #f97316; padding: 15px; border-radius: 4px; margin: 25px 0;">
+                <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #ffedd5;">
+                  ⚠️ <strong>Importante:</strong> Al ingresar, el sistema te obligará a cambiar esta contraseña inicial por una segura y personal de tu elección.
+                </p>
+              </div>
+              
+              <div style="text-align: center; margin: 30px 0 20px 0;">
+                <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/admin" style="background-color: #f97316; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px; display: inline-block; box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);">
+                  Acceder al Sistema
+                </a>
+              </div>
+              
+              <hr style="border: 0; border-top: 1px solid #334155; margin: 25px 0 20px 0;" />
+              
+              <p style="font-size: 12px; color: #64748b; text-align: center; margin: 0;">
+                Este es un correo automático. Por favor no respondas directamente a este mensaje.
+              </p>
+            </div>
+          `;
 
-      // 2. Generar plantilla HTML
-      const emailHtml = `
-        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; padding: 30px; border: 1px solid #334155; border-radius: 12px; background-color: #0f172a; color: #f8fafc;">
-          <div style="text-align: center; margin-bottom: 20px;">
-            <h1 style="color: #f97316; font-size: 24px; margin: 0; text-transform: uppercase; letter-spacing: 1px;">Metalduo SPA</h1>
-            <p style="color: #94a3b8; font-size: 14px; margin: 5px 0 0 0;">Panel de Control Administrativo</p>
-          </div>
-          
-          <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;" />
-          
-          <p style="font-size: 16px; line-height: 1.6; color: #cbd5e1;">Hola <strong>${usr.nombre}</strong>,</p>
-          
-          <p style="font-size: 15px; line-height: 1.6; color: #cbd5e1;">Se ha reenviado tu invitación de acceso al sistema de administración de Metalduo con el rol de <strong style="color: #38bdf8; text-transform: capitalize;">${usr.rol}</strong>.</p>
-          
-          <div style="background-color: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 8px; margin: 25px 0;">
-            <h3 style="color: #f8fafc; margin-top: 0; margin-bottom: 15px; font-size: 16px;">Tus credenciales de ingreso:</h3>
-            <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;"><strong>Correo:</strong> ${usr.email}</p>
-            <p style="margin: 8px 0; font-size: 14px; color: #cbd5e1;">
-              <strong>Contraseña temporal:</strong> 
-              <code style="background-color: #0f172a; color: #f97316; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 15px; font-weight: bold; border: 1px solid #334155;">metalduo</code>
-            </p>
-          </div>
-          
-          <div style="background-color: rgba(249, 115, 22, 0.1); border-left: 4px solid #f97316; padding: 15px; border-radius: 4px; margin: 25px 0;">
-            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #ffedd5;">
-              ⚠️ <strong>Importante:</strong> Al ingresar, el sistema te obligará a cambiar esta contraseña inicial por una segura y personal de tu elección.
-            </p>
-          </div>
-          
-          <div style="text-align: center; margin: 30px 0 20px 0;">
-            <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/admin" style="background-color: #f97316; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px; display: inline-block; box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);">
-              Acceder al Sistema
-            </a>
-          </div>
-          
-          <hr style="border: 0; border-top: 1px solid #334155; margin: 25px 0 20px 0;" />
-          
-          <p style="font-size: 12px; color: #64748b; text-align: center; margin: 0;">
-            Este es un correo automático. Por favor no respondas directamente a este mensaje.
-          </p>
-        </div>
-      `;
-
-      // 3. Llamar al webhook
-      const webhookUrl = process.env.NEXT_PUBLIC_N8N_CREATE_USER_WEBHOOK;
-      if (webhookUrl) {
-        await fetch(webhookUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            to: usr.email,
-            subject: 'Reenvío: Bienvenido a Metalduo - Acceso al Sistema',
-            html: emailHtml,
-            nombre: usr.nombre,
-            password: 'metalduo',
-            rol: usr.rol
-          }),
-        });
-        alert('Correo de bienvenida reenviado con éxito.');
-      } else {
-        alert('Error: URL del webhook n8n no configurada.');
+          // 3. Llamar al webhook
+          const webhookUrl = process.env.NEXT_PUBLIC_N8N_CREATE_USER_WEBHOOK;
+          if (webhookUrl) {
+            await fetch(webhookUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                to: usr.email,
+                subject: 'Reenvío: Bienvenido a Metalduo - Acceso al Sistema',
+                html: emailHtml,
+                nombre: usr.nombre,
+                password: 'metalduo',
+                rol: usr.rol
+              }),
+            });
+            setModalMessage({
+              title: 'Reenvío Exitoso',
+              text: 'Correo de bienvenida reenviado con éxito.',
+              type: 'success'
+            });
+          } else {
+            setModalMessage({
+              title: 'Error de Configuración',
+              text: 'Error: URL del webhook n8n no configurada. Por favor, asegúrate de que NEXT_PUBLIC_N8N_CREATE_USER_WEBHOOK esté definida y el servidor de desarrollo haya sido reiniciado.',
+              type: 'error'
+            });
+          }
+          fetchUsuarios();
+        } catch (err: any) {
+          console.error('Error al reenviar correo:', err);
+          setModalMessage({
+            title: 'Error de Reenvío',
+            text: 'Error: ' + err.message,
+            type: 'error'
+          });
+        }
       }
-      fetchUsuarios();
-    } catch (err: any) {
-      console.error('Error al reenviar correo:', err);
-      alert('Error: ' + err.message);
-    }
+    });
   };
 
   useEffect(() => {
@@ -561,7 +617,11 @@ export default function AdminPage() {
         estado: 'activo'
       });
 
-      alert('Contraseña actualizada con éxito. ¡Bienvenido a Metalduo!');
+      setModalMessage({
+        title: 'Contraseña Actualizada',
+        text: 'Tu contraseña se ha actualizado correctamente. ¡Bienvenido a Metalduo!',
+        type: 'success'
+      });
       setMustChangePassword(false);
       setNewPasswordVal('');
       setConfirmPasswordVal('');
@@ -598,10 +658,18 @@ export default function AdminPage() {
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       setTrainingStatus('success');
-      alert('¡Excelente! El ejemplo se guardó y la IA aprenderá de este caso en futuras cotizaciones.');
+      setModalMessage({
+        title: 'Entrenamiento IA Guardado',
+        text: '¡Excelente! El ejemplo se guardó y la IA aprenderá de este caso en futuras cotizaciones.',
+        type: 'success'
+      });
     } catch (err) {
       console.error(err);
-      alert('Error al guardar el ejemplo de entrenamiento.');
+      setModalMessage({
+        title: 'Error de Entrenamiento',
+        text: 'Error al guardar el ejemplo de entrenamiento.',
+        type: 'error'
+      });
       setTrainingStatus('idle');
     }
   };
@@ -621,7 +689,11 @@ export default function AdminPage() {
       }
     } catch (err) {
       console.error('Error updating status:', err);
-      alert('No se pudo actualizar el estado');
+      setModalMessage({
+        title: 'Error al Actualizar Estado',
+        text: 'No se pudo actualizar el estado del lead.',
+        type: 'error'
+      });
     }
   };
 
@@ -632,10 +704,18 @@ export default function AdminPage() {
     setSavingPrecios(true);
     try {
       await setDoc(doc(db, 'configuracion', 'precios'), precios);
-      alert('Configuración de precios y materiales guardada con éxito.');
+      setModalMessage({
+        title: 'Precios Guardados',
+        text: 'Configuración de precios y materiales guardada con éxito en la nube.',
+        type: 'success'
+      });
     } catch (err) {
       console.error(err);
-      alert('Error al guardar la configuración.');
+      setModalMessage({
+        title: 'Error al Guardar Precios',
+        text: 'Ocurrió un error al guardar la configuración.',
+        type: 'error'
+      });
     } finally {
       setSavingPrecios(false);
     }
@@ -1457,6 +1537,41 @@ export default function AdminPage() {
         </div>
       </main>
       <Footer />
+
+      {/* Custom Modal */}
+      {modalMessage && (
+        <div className={styles.modalOverlay}>
+          <div className={`card ${styles.modalCard}`}>
+            <h3>
+              {modalMessage.type === 'error' ? '❌' : modalMessage.type === 'success' ? '✅' : modalMessage.type === 'confirm' ? '❓' : 'ℹ️'}{' '}
+              {modalMessage.title}
+            </h3>
+            <p>{modalMessage.text}</p>
+            <div className={styles.modalButtons}>
+              {modalMessage.type === 'confirm' ? (
+                <>
+                  <button 
+                    onClick={() => {
+                      if (modalMessage.onConfirm) modalMessage.onConfirm();
+                      setModalMessage(null);
+                    }} 
+                    className="btn-primary"
+                  >
+                    Confirmar
+                  </button>
+                  <button onClick={() => setModalMessage(null)} className="btn-secondary">
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <button onClick={() => setModalMessage(null)} className="btn-primary">
+                  Aceptar
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

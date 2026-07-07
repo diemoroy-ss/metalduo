@@ -70,6 +70,59 @@ async function getEjemplosAprendizaje() {
   }
 }
 
+function generateTechnicalDrawingBase64(largo: number, ancho: number, espesor: number, material: string) {
+  const maxWidth = 300;
+  const maxHeight = 300;
+  const safeLargo = largo > 0 ? largo : 100;
+  const safeAncho = ancho > 0 ? ancho : 100;
+  const maxDim = Math.max(safeLargo, safeAncho);
+  
+  let scale = 1;
+  if (maxDim > 0) {
+    scale = Math.min(maxWidth / safeLargo, maxHeight / safeAncho);
+  }
+  
+  const rectW = safeLargo * scale;
+  const rectH = safeAncho * scale;
+  
+  const svgWidth = rectW + 100;
+  const svgHeight = rectH + 100;
+  
+  let fill = '#cbd5e1'; 
+  if (material.toLowerCase().includes('inox')) fill = '#e2e8f0';
+  if (material.toLowerCase().includes('aluminio')) fill = '#f8fafc';
+  
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" style="background: white; border-radius: 8px; margin: 16px 0; border: 1px solid #e2e8f0;">
+    <!-- Box -->
+    <rect x="50" y="50" width="${rectW}" height="${rectH}" fill="${fill}" stroke="#334155" stroke-width="2"/>
+    
+    <!-- Largo (top dimension) -->
+    <line x1="50" y1="30" x2="${50 + rectW}" y2="30" stroke="#0f172a" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="${50 + rectW/2}" y="20" font-family="Arial" font-size="12" fill="#0f172a" text-anchor="middle">${safeLargo} mm</text>
+    <line x1="50" y1="25" x2="50" y2="45" stroke="#0f172a" stroke-width="1"/>
+    <line x1="${50 + rectW}" y1="25" x2="${50 + rectW}" y2="45" stroke="#0f172a" stroke-width="1"/>
+    
+    <!-- Ancho (left dimension) -->
+    <line x1="30" y1="50" x2="30" y2="${50 + rectH}" stroke="#0f172a" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="20" y="${50 + rectH/2}" font-family="Arial" font-size="12" fill="#0f172a" text-anchor="middle" transform="rotate(-90 20 ${50 + rectH/2})">${safeAncho} mm</text>
+    <line x1="25" y1="50" x2="45" y2="50" stroke="#0f172a" stroke-width="1"/>
+    <line x1="25" y1="${50 + rectH}" x2="45" y2="${50 + rectH}" stroke="#0f172a" stroke-width="1"/>
+    
+    <!-- Material / Espesor Label -->
+    <text x="${50 + rectW/2}" y="${50 + rectH/2}" font-family="Arial" font-size="14" fill="#334155" text-anchor="middle">${material.toUpperCase()}</text>
+    <text x="${50 + rectW/2}" y="${50 + rectH/2 + 20}" font-family="Arial" font-size="12" fill="#475569" text-anchor="middle">Espesor: ${espesor} mm</text>
+    
+    <!-- Arrow definitions -->
+    <defs>
+      <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+        <path d="M 0 0 L 6 3 L 0 6 z" fill="#0f172a" />
+      </marker>
+    </defs>
+  </svg>`;
+  
+  return encodeURIComponent(svg);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -229,12 +282,19 @@ Si no tienes los datos, responde con texto normal haciendo preguntas. NUNCA resp
           const totalMin = total * 1.15;
           const totalMax = total * 1.35;
 
+          let drawingMarkdown = '';
+          if (procList.some((p: string) => p.includes('corte') || p.includes('plasma') || p.includes('laser') || p.includes('guillotina'))) {
+            const encodedSvg = generateTechnicalDrawingBase64(data.largo_mm, data.ancho_mm, data.espesor_mm, matConfig.nombre);
+            drawingMarkdown = `\n### 📐 Plano de Corte Generado\n![Plano Técnico](data:image/svg+xml;utf8,${encodedSvg})\n\n`;
+          }
+
           const finalResponse = `---
 ## 📋 Cotización Estimada — Metalduo SPA
 
 **Descripción del proyecto:** Fabricación en ${matConfig.nombre}, ${data.largo_mm}x${data.ancho_mm}mm, espesor ${data.espesor_mm}mm.
-
+${drawingMarkdown}
 ### Desglose Detallado:
+
 | Ítem | Descripción | Estimado |
 |---------|-------------|----------|
 ${desglose}

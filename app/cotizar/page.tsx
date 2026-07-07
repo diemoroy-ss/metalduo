@@ -417,7 +417,7 @@ export default function CotizarPage() {
                         </div>
                       )}
                       <div className={styles.bubbleText}>
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={(value) => value}>
                           {msg.content}
                         </ReactMarkdown>
                       </div>

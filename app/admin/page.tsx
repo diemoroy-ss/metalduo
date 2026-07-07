@@ -1,13 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { initializeApp, getApps, getApp, deleteApp } from 'firebase/app';
 import { 
   signInWithPopup, 
   signInWithEmailAndPassword, 
   onAuthStateChanged, 
   signOut, 
   User,
-  updatePassword
+  updatePassword,
+  getAuth,
+  createUserWithEmailAndPassword
 } from 'firebase/auth';
 import { 
   collection, 
@@ -245,6 +248,32 @@ export default function AdminPage() {
     try {
       const emailLower = newUserEmail.toLowerCase().trim();
       
+      // 0. Crear el usuario en Firebase Authentication (mediante instancia temporal para no cerrar sesión)
+      const firebaseConfig = {
+        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+        authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+        projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+        storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+        messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+        appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+        measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+      };
+
+      const tempApp = initializeApp(firebaseConfig, `TempApp_${Date.now()}`);
+      const tempAuth = getAuth(tempApp);
+      try {
+        await createUserWithEmailAndPassword(tempAuth, emailLower, newUserPassword);
+        await signOut(tempAuth);
+      } catch (authErr: any) {
+        console.error('Error creating user in Firebase Auth:', authErr);
+        // Si el usuario ya existe en Auth (por ejemplo, se borró de firestore pero no de auth), podemos continuar
+        if (authErr.code !== 'auth/email-already-in-use') {
+          throw new Error('Error al registrar credenciales en Firebase Authentication: ' + authErr.message);
+        }
+      } finally {
+        await deleteApp(tempApp);
+      }
+
       // 1. Guardar en Firestore colección 'usuarios'
       const userRef = doc(db, 'usuarios', emailLower);
       const userData = {

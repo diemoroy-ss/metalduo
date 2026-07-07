@@ -20,7 +20,8 @@ import {
   orderBy, 
   query, 
   getDoc,
-  setDoc 
+  setDoc,
+  deleteDoc
 } from 'firebase/firestore';
 import { auth, db, googleProvider } from '@/lib/firebase';
 import Navbar from '@/components/Navbar';
@@ -386,6 +387,23 @@ export default function AdminPage() {
     } catch (err: any) {
       console.error('Error al actualizar usuario:', err);
       alert('Error al actualizar: ' + err.message);
+    }
+  };
+
+  // Eliminar usuario de Firestore
+  const handleDeleteUser = async (usr: UsuarioDoc) => {
+    const confirmDelete = confirm(`¿Estás seguro de que deseas eliminar permanentemente a ${usr.nombre} (${usr.email})? Esta acción no se puede deshacer en Firestore.`);
+    if (!confirmDelete) return;
+
+    try {
+      const userRef = doc(db, 'usuarios', usr.id);
+      await deleteDoc(userRef);
+      alert('Usuario eliminado con éxito de la base de datos.');
+      setEditingUser(null);
+      fetchUsuarios();
+    } catch (err: any) {
+      console.error('Error al eliminar usuario:', err);
+      alert('Error al eliminar: ' + err.message);
     }
   };
 
@@ -1323,6 +1341,22 @@ export default function AdminPage() {
                           Cancelar
                         </button>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUser(editingUser)}
+                        className="btn-secondary"
+                        style={{
+                          width: '100%',
+                          justifyContent: 'center',
+                          marginTop: '12px',
+                          borderColor: '#ef4444',
+                          color: '#ef4444',
+                          background: 'rgba(239, 68, 68, 0.05)'
+                        }}
+                      >
+                        🗑️ Eliminar Usuario
+                      </button>
                     </form>
                   </>
                 ) : (
